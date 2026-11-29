@@ -1,0 +1,10 @@
+/* Design tokens shared across style.css / style-md.css: colors that repeat
+ * across several component rules live here so there is a single source. */
+:root {
+  /* danger / destructive actions */
+  --md-danger: #d5423c;
+  /* violet accent (favorites, mode buttons) */
+  --md-violet: #8b5cf6;
+  --md-violet-soft: #c4b5fd;
+  --md-violet-deep: #6d28d9;
+}

@@ -3,6 +3,8 @@ import { store, openEntry, toggleFavorite } from '../store'
 import { showMenu } from '../context-menu'
 import { getApi } from '../api'
 import { t } from '../i18n'
+import PanelShell from './PanelShell.vue'
+import EntryRow from './EntryRow.vue'
 
 async function menu(e: MouseEvent, path: string) {
   const api = await getApi()
@@ -25,31 +27,25 @@ async function menu(e: MouseEvent, path: string) {
 
 <template>
   <div class="panel" data-testid="fav-panel">
-    <div class="panel-head">
-      <span class="panel-title">{{ t('fav.title') }}</span>
-    </div>
+    <PanelShell :title="t('fav.title')" />
     <p v-if="!store.favorites.length" class="panel-empty">
       {{ t('fav.empty') }}<br /><span class="panel-empty-sub">{{ t('fav.emptySub') }}</span>
     </p>
     <ul v-else class="entry-list">
       <li v-for="e in store.favorites" :key="e.path">
-        <div
-          class="entry"
-          role="button"
-          tabindex="0"
-          :class="{ dead: !e.exists, current: store.current?.path === e.path }"
+        <EntryRow
+          :name="e.name"
+          :dir="e.dir"
           :title="e.path"
-          @click="openEntry(e.path)"
-          @keydown.enter.prevent="openEntry(e.path)"
-          @keydown.space.prevent="openEntry(e.path)"
-          @contextmenu.prevent="menu($event, e.path)"
+          :dead="!e.exists"
+          :current="store.current?.path === e.path"
+          @activate="openEntry(e.path)"
+          @menu="menu($event, e.path)"
         >
-          <span class="entry-name">{{ e.name }}</span>
-          <span class="entry-sub">
-            <span class="entry-dir">{{ e.dir }}</span>
+          <template #sub>
             <button class="star-btn on" :title="t('fav.unstar')" @click.stop="toggleFavorite(e.path)">★</button>
-          </span>
-        </div>
+          </template>
+        </EntryRow>
       </li>
     </ul>
   </div>

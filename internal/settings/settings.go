@@ -38,6 +38,24 @@ const (
 	MaxMmMaxLen     = 60
 )
 
+// Mind map style fields, shared with the frontend.
+const (
+	MmLayoutBalanced = "balanced"
+	MmLayoutRight    = "right"
+	MmLayoutTreeDown = "tree-down"
+	MmLayoutOutline  = "outline"
+
+	MmLineCurve    = "curve"
+	MmLineElbow    = "elbow"
+	MmLineStraight = "straight"
+	MmLineSharp    = "sharp"
+
+	MmThemeRainbow = "rainbow"
+	MmThemeMono    = "mono"
+	MmThemePastel  = "pastel"
+	MmThemeGray    = "gray"
+)
+
 // Rendered code block max visible lines (0 = unlimited), shared with the frontend.
 const (
 	DefaultCodeMaxLines = 20
@@ -65,6 +83,9 @@ type Settings struct {
 	MmMaxLen        int    `json:"mmMaxLen"`        // mind map wrap length
 	CodeMaxLines    int    `json:"codeMaxLines"`    // code block max visible lines, 0 = unlimited
 	MermaidEngine   string `json:"mermaidEngine"`   // mermaid | pele
+	MindmapLayout   string `json:"mindmapLayout"`   // balanced | right | tree-down
+	MindmapLine     string `json:"mindmapLine"`     // curve | elbow | straight | sharp
+	MindmapTheme    string `json:"mindmapTheme"`    // rainbow | mono | pastel | gray
 	WinW            int    `json:"winW"`            // window width on last close (0 = not recorded)
 	WinH            int    `json:"winH"`            // window height on last close
 	WinX            int    `json:"winX"`            // window x on last close (may be negative)
@@ -90,6 +111,9 @@ var DefaultSettings = Settings{
 	MmMaxLen:        DefaultMmMaxLen,
 	CodeMaxLines:    DefaultCodeMaxLines,
 	MermaidEngine:   MermaidEnginePele,
+	MindmapLayout:   MmLayoutBalanced,
+	MindmapLine:     MmLineCurve,
+	MindmapTheme:    MmThemeRainbow,
 }
 
 // ValidViewMode normalizes a view mode, falling back to render.
@@ -108,6 +132,36 @@ func ValidMermaidEngine(v string) string {
 		return MermaidEngineMermaid
 	}
 	return MermaidEnginePele
+}
+
+// ValidMmLayout normalizes the mind map layout engine, falling back to balanced.
+func ValidMmLayout(v string) string {
+	switch v {
+	case MmLayoutRight, MmLayoutTreeDown, MmLayoutOutline:
+		return v
+	default:
+		return MmLayoutBalanced
+	}
+}
+
+// ValidMmLine normalizes the mind map edge line style, falling back to curve.
+func ValidMmLine(v string) string {
+	switch v {
+	case MmLineElbow, MmLineStraight, MmLineSharp:
+		return v
+	default:
+		return MmLineCurve
+	}
+}
+
+// ValidMmTheme normalizes the mind map color theme, falling back to rainbow.
+func ValidMmTheme(v string) string {
+	switch v {
+	case MmThemeMono, MmThemePastel, MmThemeGray:
+		return v
+	default:
+		return MmThemeRainbow
+	}
 }
 
 // ValidLanguage normalizes the UI language, falling back to zh-CN.
@@ -159,6 +213,9 @@ func Normalize(st *Settings) {
 	st.ViewMode = ValidViewMode(st.ViewMode)
 	st.Language = ValidLanguage(st.Language)
 	st.MermaidEngine = ValidMermaidEngine(st.MermaidEngine)
+	st.MindmapLayout = ValidMmLayout(st.MindmapLayout)
+	st.MindmapLine = ValidMmLine(st.MindmapLine)
+	st.MindmapTheme = ValidMmTheme(st.MindmapTheme)
 	normalizeWindow(st)
 }
 
@@ -174,5 +231,8 @@ func Clamp(st *Settings) {
 	st.ViewMode = ValidViewMode(st.ViewMode)
 	st.Language = ValidLanguage(st.Language)
 	st.MermaidEngine = ValidMermaidEngine(st.MermaidEngine)
+	st.MindmapLayout = ValidMmLayout(st.MindmapLayout)
+	st.MindmapLine = ValidMmLine(st.MindmapLine)
+	st.MindmapTheme = ValidMmTheme(st.MindmapTheme)
 	normalizeWindow(st)
 }

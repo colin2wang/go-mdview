@@ -81,6 +81,9 @@ func writeYamlSettings(st settings.Settings) error {
 	yamlWriteLine(&b, "Mind map: max characters per line for node/notes (8-60)", "mmMaxLen", strconv.Itoa(st.MmMaxLen))
 	yamlWriteLine(&b, "Max visible lines for code blocks in rendered view (0 = unlimited, default 20)", "codeMaxLines", strconv.Itoa(st.CodeMaxLines))
 	yamlWriteLine(&b, "Mermaid renderer: mermaid | pele", "mermaidEngine", yamlQuote(st.MermaidEngine))
+	yamlWriteLine(&b, "Mind map layout: balanced | right | tree-down | outline", "mindmapLayout", yamlQuote(st.MindmapLayout))
+	yamlWriteLine(&b, "Mind map edge lines: curve | elbow | straight | sharp", "mindmapLine", yamlQuote(st.MindmapLine))
+	yamlWriteLine(&b, "Mind map colors: rainbow | mono | pastel | gray", "mindmapTheme", yamlQuote(st.MindmapTheme))
 	yamlWriteLine(&b, "Use this YAML file as the settings source (keep true to stay in YAML mode)", "useYaml", strconv.FormatBool(st.UseYaml))
 	yamlWriteLine(&b, "Last opened folder / file (window restore bookkeeping)", "lastFolder", yamlQuote(st.LastFolder))
 	yamlWriteLine(&b, "", "lastFile", yamlQuote(st.LastFile))
@@ -176,6 +179,12 @@ func loadYamlSettings(st *settings.Settings) {
 			}
 		case "mermaidEngine":
 			st.MermaidEngine = yamlUnquote(value)
+		case "mindmapLayout":
+			st.MindmapLayout = yamlUnquote(value)
+		case "mindmapLine":
+			st.MindmapLine = yamlUnquote(value)
+		case "mindmapTheme":
+			st.MindmapTheme = yamlUnquote(value)
 		case "useYaml":
 			st.UseYaml = value == "true"
 		case "lastFolder":

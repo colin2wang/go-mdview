@@ -40,6 +40,7 @@ import {
 import { status } from '../status'
 import { t } from '../i18n'
 import type { MermaidEngine, ViewMode } from '../types'
+import type { MmEdgeStyle, MmLayout, MmTheme } from '../mindmap'
 import AppIcon from './AppIcon.vue'
 import ImageLightbox from './ImageLightbox.vue'
 import MindMap from './MindMap.vue'
@@ -1249,6 +1250,9 @@ function onKey(e: KeyboardEvent) {
             :name="store.current?.name ?? ''"
             :dark="store.settings?.theme === 'dark'"
             :max-len="store.settings?.mmMaxLen ?? 20"
+            :layout="(store.settings?.mindmapLayout ?? 'balanced') as MmLayout"
+            :edge="(store.settings?.mindmapLine ?? 'curve') as MmEdgeStyle"
+            :theme="(store.settings?.mindmapTheme ?? 'rainbow') as MmTheme"
           />
           <!-- 图片文件预览 -->
           <div v-else-if="store.currentKind === 'image'" class="img-view" data-testid="img-view">

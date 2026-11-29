@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { inject } from 'vue'
+import { inject, computed } from 'vue'
 import { store, openEntry, toggleFavorite } from '../store'
 import { showMenu } from '../context-menu'
 import { getApi } from '../api'
 import { t } from '../i18n'
+import { ICON_CHEV, ICON_FOLDER, ICON_DOC } from '../icons'
 import type { MNode } from '../types'
 
 /**
@@ -15,6 +16,8 @@ const props = defineProps<{ node: MNode }>()
 const expand = inject<{ isExpanded: (p: string) => boolean; toggle: (p: string) => void }>('treeExpand')!
 
 const isOpen = () => expand.isExpanded(props.node.path)
+
+const chevIcon = computed(() => ICON_CHEV(isOpen()))
 
 async function menu(e: MouseEvent, node: MNode) {
   const api = await getApi()
@@ -53,8 +56,8 @@ function supported(node: MNode): boolean {
       @click="expand.toggle(node.path)"
       @contextmenu.prevent="menu($event, node)"
     >
-      <svg class="chev" :class="{ open: isOpen() }" viewBox="0 0 16 16" width="12" height="12"><path d="M5.5 4 10 8l-4.5 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-      <svg class="ficon" viewBox="0 0 16 16" width="14" height="14"><path d="M1.5 3.5h4l1.5 2h7.5v7a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1v-9Z" fill="currentColor" opacity=".8"/></svg>
+      <span class="ico" v-html="chevIcon"></span>
+      <span class="ico" v-html="ICON_FOLDER"></span>
       <span class="tree-name">{{ node.name }}</span>
     </button>
     <!-- 文件 -->
@@ -67,7 +70,7 @@ function supported(node: MNode): boolean {
       @click="supported(node) && openEntry(node.path)"
       @contextmenu.prevent="menu($event, node)"
     >
-      <svg class="ficon" viewBox="0 0 16 16" width="14" height="14"><path d="M4 1.5h5L12.5 5v9.5h-8.5Z" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M9 1.5V5h3.5" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M5.5 8.5h5M5.5 11h3.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+      <span class="ico" v-html="ICON_DOC"></span>
       <span class="tree-name">{{ node.name }}</span>
       <span v-if="!supported(node)" class="no-preview">{{ t('tree.noPreview') }}</span>
       <span v-else-if="store.current?.path === node.path" class="cur-badge">{{ t('tree.current') }}</span>

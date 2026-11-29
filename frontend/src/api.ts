@@ -74,46 +74,10 @@ export function isDesktop(): boolean {
 
 function desktopApi(): Api {
   const api: Api = {
-    GetStartupFile: App.GetStartupFile,
-    BuildInfo: App.BuildInfo,
-    OpenFolderDialog: App.OpenFolderDialog,
-    OpenFileDialog: App.OpenFileDialog,
-    ListTree: App.ListTree,
-    RefreshTree: App.RefreshTree,
-    ReadMarkdown: App.ReadMarkdown,
-    SaveMarkdown: App.SaveMarkdown,
-    AllowImageDir: App.AllowImageDir,
-    SetDraftDirty: App.SetDraftDirty,
-    FindByTitle: App.FindByTitle,
-    FindByTitles: App.FindByTitles,
-    StatFile: App.StatFile,
-    RevealInShell: App.RevealInShell,
-    GetHistory: App.GetHistory,
-    PushHistory: App.PushHistory,
-    ClearHistory: App.ClearHistory,
-    RemoveHistory: App.RemoveHistory,
-    GetFavorites: App.GetFavorites,
-    ToggleFavorite: App.ToggleFavorite,
+    ...App,
+    // Settings round-trips through Go-side normalization with typed overrides.
     GetSettings: async () => (await App.GetSettings()) as unknown as Settings,
-    SaveSettings: async (s) => (await App.SaveSettings(s)) as unknown as Settings,
-    GetLastError: App.GetLastError,
-    SetTheme: App.SetTheme,
-    WindowPin: App.WindowPin,
-    WindowMin: App.WindowMin,
-    WindowMaxToggle: App.WindowMaxToggle,
-    WindowClose: App.WindowClose,
-    RestartApp: App.RestartApp,
-    WindowFullscreenToggle: App.WindowFullscreenToggle,
-    SetWindowTitle: App.SetWindowTitle,
-    SaveHtmlDialog: App.SaveHtmlDialog,
-    SaveSvgDialog: App.SaveSvgDialog,
-    SaveImageDialog: App.SaveImageDialog,
-    CopyText: App.CopyText,
-    CopyImage: App.CopyImage,
-    OpenExternalURL: App.OpenExternalURL,
-    GetAssocState: App.GetAssocState,
-    AssociateMd: App.AssociateMd,
-    UnassociateMd: App.UnassociateMd
+    SaveSettings: async (s) => (await App.SaveSettings(s)) as unknown as Settings
   }
   if (import.meta.env.DEV) {
     const binding = App as unknown as Record<string, unknown>
@@ -128,6 +92,12 @@ let current: Api | null = null
 
 export async function getApi(): Promise<Api> {
   if (current) return current
-  current = isDesktop() ? desktopApi() : (await import('./mock')).mockApi
+  if (isDesktop()) {
+    current = desktopApi()
+  } else if (import.meta.env.DEV) {
+    current = (await import('./mock')).mockApi
+  } else {
+    throw new Error('Wails runtime not detected')
+  }
   return current
 }

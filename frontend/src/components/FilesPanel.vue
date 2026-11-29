@@ -4,6 +4,8 @@ import { store, openFolder, refreshTree, countMd } from '../store'
 import { t } from '../i18n'
 import type { MNode } from '../types'
 import TreeItem from './TreeItem.vue'
+import PanelShell from './PanelShell.vue'
+import { ICON_FOLDER_OPEN, ICON_REFRESH, ICON_COLLAPSE } from '../icons'
 
 const expanded = ref<Set<string>>(new Set())
 
@@ -64,20 +66,21 @@ function countAll(nodes: MNode[]): number {
 
 <template>
   <div class="panel files-panel" data-testid="files-panel">
-    <div class="panel-head">
-      <span class="panel-title" :title="rootPath || t('files.none')">{{ rootPath ? rootPath.split(/[\\/]/).pop() : t('files.none') }}</span>
-      <span class="panel-tools">
-        <button class="icon-btn" :title="t('files.openFolder')" data-testid="files-open-folder" @click="openFolder">
-          <svg viewBox="0 0 16 16" width="14" height="14"><path d="M1.5 3.5h4l1.5 2h7.5v7a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1v-9Zm1 3v6h11v-5H6.4L4.9 5.5H2.5Z" fill="currentColor" opacity=".85"/></svg>
-        </button>
-        <button class="icon-btn" :title="t('files.refresh')" data-testid="files-refresh" @click="refreshTree">
-          <svg viewBox="0 0 16 16" width="14" height="14"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 1.5v3h-3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
-        </button>
-        <button class="icon-btn" :title="t('files.collapse')" data-testid="files-collapse" @click="collapseAll">
-          <svg viewBox="0 0 16 16" width="14" height="14"><path d="M4 6.5 8 10l4-3.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
-        </button>
-      </span>
-    </div>
+    <PanelShell :title="rootPath.split(/[\\/]/).pop() || t('files.none')">
+      <template #tools>
+        <span class="panel-tools">
+          <button class="icon-btn" :title="t('files.openFolder')" data-testid="files-open-folder" @click="openFolder">
+            <span class="ico" v-html="ICON_FOLDER_OPEN"></span>
+          </button>
+          <button class="icon-btn" :title="t('files.refresh')" data-testid="files-refresh" @click="refreshTree">
+            <span class="ico" v-html="ICON_REFRESH"></span>
+          </button>
+          <button class="icon-btn" :title="t('files.collapse')" data-testid="files-collapse" @click="collapseAll">
+            <span class="ico" v-html="ICON_COLLAPSE"></span>
+          </button>
+        </span>
+      </template>
+    </PanelShell>
 
     <p v-if="!store.tree.length" class="panel-empty">
       {{ t('files.pickFolder') }}<br />

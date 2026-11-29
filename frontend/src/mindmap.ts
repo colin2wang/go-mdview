@@ -25,6 +25,7 @@ export interface MindNode {
   w: number
   h: number
   extent: number // vertical height occupied by the subtree
+  wex: number // horizontal width occupied by the subtree (tree-down layout)
   titleLines: string[]
   noteLines: string[]
 }
@@ -37,6 +38,12 @@ export interface MindMapController {
   expandAll(): void
   load(markdown: string): void
   setDark(dark: boolean): void
+  /** Switches the edge line style (no layout recompute). */
+  setEdgeStyle(s: MmEdgeStyle): void
+  /** Switches the branch color theme (no layout recompute). */
+  setTheme(th: MmTheme): void
+  /** Switches the layout engine and re-lays out with fit(). */
+  setLayout(l: MmLayout): void
   /** Updates the per-line max character count (mmMaxLen setting) and re-lays out. */
   setMaxLen(n: number): void
   /** Exports as a standalone SVG document string (with background rectangle). */
@@ -45,6 +52,10 @@ export interface MindMapController {
   /** Releases window-level listeners and the ResizeObserver (call on component unmount). */
   destroy(): void
 }
+/* ---------------- Style variants ---------------- */
+export type MmEdgeStyle = 'curve' | 'elbow' | 'straight' | 'sharp'
+export type MmTheme = 'rainbow' | 'mono' | 'pastel' | 'gray'
+export type MmLayout = 'balanced' | 'right' | 'tree-down' | 'outline'
 /* ---------------- Configuration ---------------- */
 const CFG = {
   font: `"PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Segoe UI", sans-serif`,
@@ -84,6 +95,22 @@ const textColor = (d: number, dark: boolean) => (dark ? COL_DARK : COL_LIGHT)[Ma
 const noteColor = (d: number, dark: boolean) => (dark ? NOTE_DARK : NOTE_LIGHT)[Math.min(d, 4)]
 const FILL_OPACITY = (dark: boolean) => (dark ? 0.2 : 0.12)
 const BG_COLOR = (dark: boolean) => (dark ? '#0f172a' : '#ffffff')
+/* ---------------- Edge / theme / layout state ----------------
+ * Module-level like MAX_CHARS; reset on every createMindMap call. */
+let EDGE_STYLE: MmEdgeStyle = 'curve'
+let MM_THEME: MmTheme = 'rainbow'
+let MM_LAYOUT: MmLayout = 'balanced'
+/** Branch color palettes per color theme, indexed by level-1 branch order. */
+const THEMES: Record<MmTheme, string[]> = {
+  rainbow: CFG.palette,
+  mono: ['#2563EB', '#3B82F6', '#60A5FA', '#1D4ED8', '#93C5FD', '#4F6DF5', '#38BDF8', '#6366F1', '#7C8CF8', '#64748B'],
+  pastel: ['#F9A8D4', '#FCD34D', '#A7F3D0', '#93C5FD', '#C4B5FD', '#FCA5A5', '#99F6E4', '#FDBA74', '#D8B4FE', '#A3E635'],
+  gray: ['#334155', '#475569', '#64748B', '#94A3B8', '#1E293B', '#6B7280', '#9CA3AF', '#4B5563', '#374151', '#111827']
+}
+const activePalette = (): string[] => THEMES[MM_THEME]
+const VALID_EDGE = new Set<MmEdgeStyle>(['curve', 'elbow', 'straight', 'sharp'])
+const VALID_THEME = new Set<MmTheme>(['rainbow', 'mono', 'pastel', 'gray'])
+const VALID_LAYOUT = new Set<MmLayout>(['balanced', 'right', 'tree-down', 'outline'])
 /* ---------------- Text measurement and wrapping ---------------- */
 const CJK_RE = /[⺀-⻿一-鿿぀-ヿ㄰-ㆿ㐀-䶿가-힯豈-﫿ぁ-んァ-ヶ　-〿＀-￯]/
 const isCJK = (ch: string) => CJK_RE.test(ch)
@@ -178,6 +205,7 @@ function mkNode(title: string, depth: number, parent: MindNode | null): MindNode
     w: 0,
     h: 0,
     extent: 0,
+    wex: 0,
     titleLines: [],
     noteLines: [],
   }
@@ -297,9 +325,18 @@ function layoutTree(root: MindNode, showNotes: boolean): void {
     sumL = 0
   for (let i = 0; i < root.children.length; i++) {
     const b = root.children[i]
-    b.color = CFG.palette[i % CFG.palette.length]
+    const pal = activePalette()
+    b.color = pal[i % pal.length]
     paintChildren(b, b.color)
+    if (MM_LAYOUT === 'tree-down') {
+      extentW(b)
+      continue
+    }
     const e = extentOf(b)
+    if (MM_LAYOUT === 'right' || MM_LAYOUT === 'outline') {
+      b.side = 1
+      continue
+    }
     if (b.side === 0) {
       if (sumR <= sumL) {
         b.side = 1
@@ -309,6 +346,14 @@ function layoutTree(root: MindNode, showNotes: boolean): void {
         sumL += e + CFG.vGapBranch
       }
     }
+  }
+  if (MM_LAYOUT === 'tree-down') {
+    placeDown(root, 0, -root.h / 2)
+    return
+  }
+  if (MM_LAYOUT === 'outline') {
+    placeOutline(root, 0, 0)
+    return
   }
   root.x = -root.w / 2
   root.y = -root.h / 2
@@ -324,6 +369,42 @@ function layoutTree(root: MindNode, showNotes: boolean): void {
       top += b.extent + CFG.vGapBranch
     }
   }
+}
+/** Horizontal width occupied by the subtree, stored in n.wex (tree-down layout). */
+function extentW(n: MindNode): number {
+  if (n.collapsed || n.children.length === 0) {
+    n.wex = n.w
+    return n.w
+  }
+  let sum = 0
+  for (const c of n.children) sum += extentW(c)
+  const total = sum + CFG.hGap * (n.children.length - 1)
+  n.wex = Math.max(n.w, total)
+  return n.wex
+}
+/** Tree-down layout: root on top, children spread left→right below their parent. */
+function placeDown(n: MindNode, cx: number, top: number): void {
+  n.x = cx - n.w / 2
+  n.y = top
+  n.side = 1
+  if (n.collapsed || n.children.length === 0) return
+  const gapY = n.depth === 0 ? CFG.hGapRoot : CFG.hGap
+  let left = cx - n.wex / 2
+  for (const c of n.children) {
+    placeDown(c, left + c.wex / 2, top + n.h + gapY)
+    left += c.wex + CFG.hGap
+  }
+}
+/** Outline layout: indented list, every child one indent step right of and below its parent. */
+function placeOutline(n: MindNode, indentX: number, top: number): number {
+  n.x = indentX
+  n.y = top
+  n.side = 1
+  let bottom = top + n.h + CFG.vGap
+  if (n.collapsed || n.children.length === 0) return bottom
+  const step = n.depth === 0 ? CFG.hGapRoot : CFG.hGap
+  for (const c of n.children) bottom = placeOutline(c, indentX + step, bottom)
+  return bottom
 }
 function treeBounds(root: MindNode) {
   let minX = Infinity,
@@ -343,22 +424,58 @@ function treeBounds(root: MindNode) {
 /* ---------------- SVG rendering ---------------- */
 const ESC: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ESC[c])
+/**
+ * Builds the edge path between a parent anchor and a child anchor in the
+ * current edge style. `vertical` selects top/bottom anchors (tree-down layout),
+ * otherwise left/right anchors.
+ */
+function edgeD(sx: number, sy: number, ex: number, ey: number, dir: 1 | -1, vertical: boolean): string {
+  if (EDGE_STYLE === 'straight') return `M ${r(sx)} ${r(sy)} L ${r(ex)} ${r(ey)}`
+  if (EDGE_STYLE === 'sharp') {
+    const mx = (sx + ex) / 2
+    const my = (sy + ey) / 2
+    return vertical
+      ? `M ${r(sx)} ${r(sy)} L ${r(sx)} ${r(my)} L ${r(ex)} ${r(my)} L ${r(ex)} ${r(ey)}`
+      : `M ${r(sx)} ${r(sy)} L ${r(mx)} ${r(sy)} L ${r(mx)} ${r(ey)} L ${r(ex)} ${r(ey)}`
+  }
+  if (EDGE_STYLE === 'elbow') {
+    const k = 10
+    if (vertical) {
+      const my = (sy + ey) / 2
+      const kk = Math.min(k, Math.abs(ey - sy) / 2, Math.abs(ex - sx) / 2)
+      const dx = Math.sign(ex - sx) * kk
+      const dy = Math.sign(ey - my) * kk
+      return `M ${r(sx)} ${r(sy)} L ${r(sx)} ${r(my - dy)} Q ${r(sx)} ${r(my)} ${r(sx + dx)} ${r(my)} L ${r(ex - dx)} ${r(my)} Q ${r(ex)} ${r(my)} ${r(ex)} ${r(my + dy)} L ${r(ex)} ${r(ey)}`
+    }
+    const mx = (sx + ex) / 2
+    const kk = Math.min(k, Math.abs(ex - sx) / 2, Math.abs(ey - sy) / 2)
+    const dy = Math.sign(ey - sy) * kk
+    const dx = Math.sign(ex - mx) * kk
+    return `M ${r(sx)} ${r(sy)} L ${r(mx - dx)} ${r(sy)} Q ${r(mx)} ${r(sy)} ${r(mx)} ${r(sy + dy)} L ${r(mx)} ${r(ey - dy)} Q ${r(mx)} ${r(ey)} ${r(mx + dx)} ${r(ey)} L ${r(ex)} ${r(ey)}`
+  }
+  // curve (default)
+  if (vertical) {
+    const k = Math.min(Math.abs(ey - sy) * 0.55, 70)
+    return `M ${r(sx)} ${r(sy)} C ${r(sx)} ${r(sy + k)} ${r(ex)} ${r(ey - k)} ${r(ex)} ${r(ey)}`
+  }
+  const k = Math.min(Math.abs(ex - sx) * 0.55, 70)
+  return dir === 1
+    ? `M ${r(sx)} ${r(sy)} C ${r(sx + k)} ${r(sy)} ${r(ex - k)} ${r(ey)} ${r(ex)} ${r(ey)}`
+    : `M ${r(sx)} ${r(sy)} C ${r(sx - k)} ${r(sy)} ${r(ex + k)} ${r(ey)} ${r(ex)} ${r(ey)}`
+}
 function collectEdges(n: MindNode, out: string[]): void {
   if (n.collapsed) return
+  const down = MM_LAYOUT === 'tree-down'
+  const outline = MM_LAYOUT === 'outline'
   for (const c of n.children) {
     const dir = c.side === -1 ? -1 : 1
-    const sx = dir === 1 ? n.x + n.w : n.x,
-      sy = n.y + n.h / 2
-    const ex = dir === 1 ? c.x : c.x + c.w,
-      ey = c.y + c.h / 2
-    const k = Math.min(Math.abs(ex - sx) * 0.55, 70)
-    const d =
-      dir === 1
-        ? `M ${r(sx)} ${r(sy)} C ${r(sx + k)} ${r(sy)} ${r(ex - k)} ${r(ey)} ${r(ex)} ${r(ey)}`
-        : `M ${r(sx)} ${r(sy)} C ${r(sx - k)} ${r(sy)} ${r(ex + k)} ${r(ey)} ${r(ex)} ${r(ey)}`
+    const sx = outline ? n.x : down ? n.x + n.w / 2 : dir === 1 ? n.x + n.w : n.x
+    const sy = outline ? n.y + n.h : down ? n.y + n.h : n.y + n.h / 2
+    const ex = outline ? c.x : down ? c.x + c.w / 2 : dir === 1 ? c.x : c.x + c.w
+    const ey = outline ? c.y + c.h / 2 : down ? c.y : c.y + c.h / 2
     const w = CFG.strokeW[Math.min(n.depth, CFG.strokeW.length - 1)]
     out.push(
-      `<path d="${d}" fill="none" stroke="${c.color}" stroke-width="${w}" stroke-linecap="round"/>`
+      `<path d="${edgeD(sx, sy, ex, ey, dir as 1 | -1, down || outline)}" fill="none" stroke="${c.color}" stroke-width="${w}" stroke-linecap="round"/>`
     )
     collectEdges(c, out)
   }
@@ -506,11 +623,20 @@ function countNodes(n: MindNode): number {
 export function createMindMap(
   container: HTMLElement,
   markdown: string,
-  opts: { dark?: boolean; maxLen?: number } = {}
+  opts: {
+    dark?: boolean
+    maxLen?: number
+    edge?: MmEdgeStyle
+    theme?: MmTheme
+    layout?: MmLayout
+  } = {}
 ): MindMapController {
   container.classList.add('mm-container')
   if (opts.maxLen && opts.maxLen >= 8) MAX_CHARS = Math.min(opts.maxLen, 60)
   else MAX_CHARS = DEFAULT_MAX_CHARS // explicit reset: never inherit the previous instance's maxLen
+  EDGE_STYLE = VALID_EDGE.has(opts.edge ?? 'curve') ? (opts.edge as MmEdgeStyle) : 'curve'
+  MM_THEME = VALID_THEME.has(opts.theme ?? 'rainbow') ? (opts.theme as MmTheme) : 'rainbow'
+  MM_LAYOUT = VALID_LAYOUT.has(opts.layout ?? 'balanced') ? (opts.layout as MmLayout) : 'balanced'
   __uid = 0 // ids only need to be unique within the instance; one map instance per window, so reset deterministically
   let root = parseMarkdown(markdown)
   let DARK = !!opts.dark
@@ -647,6 +773,27 @@ export function createMindMap(
     setDark: (dark: boolean) => {
       DARK = dark
       draw()
+    },
+    setEdgeStyle: (s: MmEdgeStyle) => {
+      if (!VALID_EDGE.has(s)) return
+      EDGE_STYLE = s
+      draw()
+    },
+    setTheme: (th: MmTheme) => {
+      if (!VALID_THEME.has(th)) return
+      MM_THEME = th
+      draw()
+    },
+    setLayout: (l: MmLayout) => {
+      if (!VALID_LAYOUT.has(l)) return
+      MM_LAYOUT = l
+      // Previous layouts may have pinned every level-1 branch to one side;
+      // clear sides so balanced re-runs its left/right assignment.
+      walkAll(root, (n) => {
+        n.side = 0
+      })
+      draw()
+      fit()
     },
     setMaxLen: (n: number) => {
       if (!Number.isFinite(n)) return

@@ -4,6 +4,8 @@ import { store, openEntry, clearHistory, removeHistory, toggleFavorite } from '.
 import { showMenu } from '../context-menu'
 import { getApi } from '../api'
 import { t } from '../i18n'
+import PanelShell from './PanelShell.vue'
+import EntryRow from './EntryRow.vue'
 
 const q = ref('')
 const list = computed(() => {
@@ -50,10 +52,11 @@ function copyPath(path: string) {
 
 <template>
   <div class="panel" data-testid="history-panel">
-    <div class="panel-head">
-      <span class="panel-title">{{ t('hist.title') }}</span>
-      <button class="link-btn" data-testid="history-clear" @click="clear">{{ t('hist.clear') }}</button>
-    </div>
+    <PanelShell :title="t('hist.title')">
+      <template #tools>
+        <button class="link-btn" data-testid="history-clear" @click="clear">{{ t('hist.clear') }}</button>
+      </template>
+    </PanelShell>
     <input
       v-if="store.history.length"
       v-model="q"
@@ -65,20 +68,19 @@ function copyPath(path: string) {
     <p v-if="!list.length" class="panel-empty">{{ q.trim() ? t('hist.noMatch') : t('hist.empty') }}</p>
     <ul v-else class="entry-list">
       <li v-for="e in list" :key="e.path">
-        <button
-          type="button"
-          class="entry"
-          :class="{ dead: !e.exists, current: store.current?.path === e.path }"
+        <EntryRow
+          :name="e.name"
+          :dir="e.dir"
           :title="e.path"
-          @click="openEntry(e.path)"
-          @contextmenu.prevent="menu($event, e.path)"
+          :dead="!e.exists"
+          :current="store.current?.path === e.path"
+          @activate="openEntry(e.path)"
+          @menu="menu($event, e.path)"
         >
-          <span class="entry-name">{{ e.name }}</span>
-          <span class="entry-sub">
-            <span class="entry-dir">{{ e.dir }}</span>
+          <template #sub>
             <span class="entry-time">{{ relTime(e.openedAt) }}</span>
-          </span>
-        </button>
+          </template>
+        </EntryRow>
       </li>
     </ul>
   </div>

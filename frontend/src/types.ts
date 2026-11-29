@@ -56,6 +56,9 @@ export interface Settings {
   mmMaxLen: number // mind map node/note single-line max characters (wraps beyond), default 20
   codeMaxLines: number // max visible lines in rendered code blocks (0 = unlimited), default 20
   mermaidEngine: MermaidEngine // Mermaid diagram engine, default pele
+  mindmapLayout: 'balanced' | 'right' | 'tree-down' | 'outline' // mind map layout engine, default balanced
+  mindmapLine: 'curve' | 'elbow' | 'straight' | 'sharp' // mind map edge line style, default curve
+  mindmapTheme: 'rainbow' | 'mono' | 'pastel' | 'gray' // mind map branch color theme, default rainbow
   // Window geometry on last close (0 = not recorded) and maximized flag, maintained by the Go side
   winW: number
   winH: number
@@ -83,6 +86,9 @@ export const defaultSettings: Settings = {
   mmMaxLen: 20,
   codeMaxLines: 20,
   mermaidEngine: 'pele',
+  mindmapLayout: 'balanced',
+  mindmapLine: 'curve',
+  mindmapTheme: 'rainbow',
   winW: 0,
   winH: 0,
   winX: 0,
