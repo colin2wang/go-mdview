@@ -64,6 +64,11 @@ export interface NavLoc {
   anchor: string
 }
 
+/** Fire-and-forget promise wrapper: backend failures are logged instead of surfacing as unhandled rejections. */
+function safe(p: Promise<unknown>): void {
+  p.catch((e) => console.error('[mdview]', e))
+}
+
 /** Set while a goBack/goForward jump is in flight: openFile does not push further history entries. */
 let navJumping = false
 /** In-document anchor of the current position (updated on navPush for same-file anchor jumps). */
@@ -493,7 +498,7 @@ export async function openFile(
       }
     }
     if (opts.pushHistory !== false) {
-      api.PushHistory(path).then(() => api.GetHistory().then((h) => (store.history = h)))
+      safe(api.PushHistory(path).then(() => api.GetHistory().then((h) => (store.history = h))))
     }
     // Internal navigation history: external silent reloads are not user navigation, no entry recorded
     if (opts.reason !== 'reload') navPush(prevLoc, store.pendingAnchor)
@@ -501,8 +506,8 @@ export async function openFile(
     const st = { ...(store.settings ?? defaultSettings), lastFile: path }
     if (opts.reRoot && store.rootName === dir) st.lastFolder = dir
     store.settings = st
-    api.SaveSettings(st)
-    api.SetWindowTitle(`${path} - mdview`)
+    safe(api.SaveSettings(st))
+    safe(api.SetWindowTitle(`${path} - mdview`))
     return true
   } catch (e) {
     if (String(e).includes('file too large')) toast(t('error.tooLarge'), 'error')
@@ -550,7 +555,7 @@ export async function openFolder() {
   await api.AllowImageDir(dir)
   const st = { ...(store.settings ?? defaultSettings), lastFolder: dir }
   store.settings = st
-  api.SaveSettings(st)
+  safe(api.SaveSettings(st))
   const mdCount = countMd(tree)
   toast(mdCount ? t('toast.loadedFolder', { n: mdCount }) : t('toast.noNotes'))
 }
@@ -722,7 +727,7 @@ export async function patchSettings(patch: Partial<Settings>) {
 export async function togglePin() {
   const pinned = !(store.settings ?? defaultSettings).pinned
   const api = await getApi()
-  api.WindowPin(pinned)
+  safe(api.WindowPin(pinned))
   await patchSettings({ pinned })
 }
 
@@ -758,7 +763,7 @@ export async function exportHtml() {
 }
 
 export function copyPath(path: string) {
-  getApi().then((api) => api.CopyText(path)).then(() => toast(t('toast.copiedPath')))
+  safe(getApi().then((api) => api.CopyText(path)).then(() => toast(t('toast.copiedPath'))))
 }
 
 // ---------- Initialization ----------
@@ -777,7 +782,7 @@ export async function initApp() {
   store.history = await api.GetHistory()
   store.favorites = await api.GetFavorites()
   await applySettings(store.settings)
-  if (store.settings.pinned) api.WindowPin(true)
+  if (store.settings.pinned) safe(api.WindowPin(true))
 
   if (store.settings.lastFolder) {
     try {
@@ -812,7 +817,7 @@ export async function initApp() {
     Events.On('draft:close-request', async () => {
       if (await confirmDiscard('close')) {
         await api.SetDraftDirty(false)
-        api.WindowClose()
+        safe(api.WindowClose())
       }
     })
     // Native drag & drop: Go-side EnableFileDrop + WindowFilesDropped forward absolute paths
@@ -832,7 +837,7 @@ export async function initApp() {
             label: t('drop.addAll'),
             action: () => {
               void handleOpenEvent(files[0])
-              files.slice(1).forEach((p) => void api.PushHistory(p))
+              files.slice(1).forEach((p) => safe(api.PushHistory(p)))
             }
           }
         ])

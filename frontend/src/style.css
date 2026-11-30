@@ -1556,12 +1556,40 @@ button {
   background: var(--md-pre-border);  margin: 0 2px;
 }
 /* 画布容器：mindmap.ts 在此挂载 Pele SVG 并处理滚轮/拖拽。
-   Pele 配色走 CSS 变量，深浅主题跟随应用；复制/导出从 DOM 读取实际值内联。 */
+   Pele 配色走 CSS 变量，深浅主题跟随应用；复制/导出从 DOM 读取实际值内联。
+   清单必须覆盖 svg-export.ts 的 PELE_CSS_VARS（含 series 1-8 分支色与
+   fg-on-light/dark 文字对比变量），导出时按实际值内联，缺声明即丢色。 */
 .mm-container {
-  --pele-bg: transparent;
+  --pele-bg: #ffffff;
+  --pele-fg: #1f1f1f;
+  --pele-fg-on-light: #1f1f1f;
+  --pele-fg-on-dark: #ffffff;
+  --pele-muted: #64748b;
+  --pele-line: #4f6df5;
+  --pele-border: #cbd5e1;
+  --pele-surface: #f3f4f6;
+  --pele-surface-alt: #e5e7eb;
+  --pele-accent: #4f6df5;
+  --pele-critical: #ef4444;
+  --pele-error: #ef4444;
+  --pele-radius: 8px;
+  --pele-title-weight: 700;
+  --pele-heading-weight: 700;
+  --pele-bold-weight: 700;
+  --pele-series-1: #4f6df5;
+  --pele-series-2: #00a8a8;
+  --pele-series-3: #e8574f;
+  --pele-series-4: #f59e0b;
+  --pele-series-5: #8b5cf6;
+  --pele-series-6: #ec4899;
+  --pele-series-7: #22a55b;
+  --pele-series-8: #0ea5e9;
 }
 [data-theme='dark'] .mm-container {
+  --pele-bg: #1b1d21;
   --pele-fg: #e5e7eb;
+  --pele-fg-on-light: #1f1f1f;
+  --pele-fg-on-dark: #ffffff;
   --pele-muted: #94a3b8;
   --pele-line: #cbd5e1;
   --pele-surface: #1e293b;
@@ -1569,6 +1597,52 @@ button {
   --pele-border: #475569;
   --pele-accent: #60a5fa;
   --pele-critical: #f87171;
+  --pele-error: #f87171;
+  --pele-series-1: #60a5fa;
+  --pele-series-2: #2dd4bf;
+  --pele-series-3: #f87171;
+  --pele-series-4: #fbbf24;
+  --pele-series-5: #a78bfa;
+  --pele-series-6: #f472b6;
+  --pele-series-7: #4ade80;
+  --pele-series-8: #38bdf8;
+}
+/* 配色预设（Settings.mindmapTheme）：切换只改 data-mm-theme，Pele 零重渲染 */
+.mm-container[data-mm-theme='mono'] {
+  --pele-accent: #2563eb;
+  --pele-line: #3b82f6;
+  --pele-series-1: #1e3a8a;
+  --pele-series-2: #1d4ed8;
+  --pele-series-3: #2563eb;
+  --pele-series-4: #3b82f6;
+  --pele-series-5: #60a5fa;
+  --pele-series-6: #93c5fd;
+  --pele-series-7: #bfdbfe;
+  --pele-series-8: #dbeafe;
+}
+.mm-container[data-mm-theme='pastel'] {
+  --pele-accent: #8b5cf6;
+  --pele-line: #c4b5fd;
+  --pele-series-1: #a5b4fc;
+  --pele-series-2: #99e5d9;
+  --pele-series-3: #fca5a5;
+  --pele-series-4: #fcd34d;
+  --pele-series-5: #c4b5fd;
+  --pele-series-6: #f9a8d4;
+  --pele-series-7: #86efac;
+  --pele-series-8: #7dd3fc;
+}
+.mm-container[data-mm-theme='gray'] {
+  --pele-accent: #334155;
+  --pele-line: #64748b;
+  --pele-series-1: #1e293b;
+  --pele-series-2: #334155;
+  --pele-series-3: #475569;
+  --pele-series-4: #64748b;
+  --pele-series-5: #94a3b8;
+  --pele-series-6: #a8b2bd;
+  --pele-series-7: #c2cad3;
+  --pele-series-8: #dde3ea;
 }
 .mm-canvas {
   position: relative;

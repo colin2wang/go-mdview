@@ -127,6 +127,7 @@ export function isDesktop(): boolean {
   return typeof window !== 'undefined' && (window as any)._wails !== undefined
 }
 
+/** Desktop API: statically imported bindings spread into one Api object. */
 function desktopApi(): Api {
   const api: Api = {
     ...App,

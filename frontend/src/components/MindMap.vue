@@ -11,6 +11,7 @@ const props = defineProps<{
   dark: boolean
   name: string
   maxLen: number
+  theme?: string
 }>()
 
 const containerEl = ref<HTMLElement | null>(null)
@@ -128,6 +129,6 @@ async function copySvg() {
       </div>
     </header>
     <!-- 画布容器：mindmap.ts 在此内创建 svg 并处理滚轮/拖拽/点击 -->
-    <div ref="containerEl" class="mm-canvas" data-testid="mindmap-canvas"></div>
+    <div ref="containerEl" class="mm-canvas mm-container" :data-mm-theme="theme" data-testid="mindmap-canvas"></div>
   </div>
 </template>

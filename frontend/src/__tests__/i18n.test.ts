@@ -1,10 +1,21 @@
 import { describe, expect, it } from 'vitest'
-import { DICTS, I18N_KEYS, LANGS, formatParams, setLang, t } from '../i18n'
+import { LANGS, formatParams, setLang, t } from '../i18n'
+import zhCN from '../locales/zh-CN'
+import en from '../locales/en'
+import ja from '../locales/ja'
+import de from '../locales/de'
+
+const DICTS: Record<string, Record<string, string>> = {
+  'zh-CN': zhCN as Record<string, string>,
+  en: en as Record<string, string>,
+  ja: ja as Record<string, string>,
+  de: de as Record<string, string>
+}
 
 describe('i18n', () => {
   it('四语词典的 key 集合与中文基准完全一致', () => {
     for (const { key } of LANGS) {
-      expect(Object.keys(DICTS[key]).sort(), key).toEqual([...I18N_KEYS].sort())
+      expect(Object.keys(DICTS[key]).sort(), key).toEqual(Object.keys(zhCN).sort())
     }
   })
 

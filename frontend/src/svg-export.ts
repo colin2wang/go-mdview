@@ -10,9 +10,11 @@
  * produce a dark image.
  */
 export const PELE_CSS_VARS = [
-  '--pele-bg', '--pele-fg', '--pele-muted', '--pele-line', '--pele-surface',
+  '--pele-bg', '--pele-fg', '--pele-fg-on-light', '--pele-fg-on-dark',
+  '--pele-muted', '--pele-line', '--pele-surface',
   '--pele-surface-alt', '--pele-border', '--pele-accent', '--pele-critical',
-  '--pele-font', '--pele-font-mono', '--pele-radius'
+  '--pele-error', '--pele-font', '--pele-font-mono', '--pele-radius',
+  '--pele-title-weight', '--pele-heading-weight', '--pele-bold-weight'
 ]
 for (let i = 1; i <= 8; i++) PELE_CSS_VARS.push(`--pele-series-${i}`)
 

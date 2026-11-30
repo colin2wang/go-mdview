@@ -551,7 +551,13 @@ async function postRender(art: HTMLElement, force = false) {
 /** keepRatio：v-html 替换前记下的正文滚动比例（替换后内容高度已变，只能按比例还原）。 */
 async function afterRender(redrawDiagram: boolean, keepRatio?: number) {
   const art = articleEl.value
-  if (!art) return
+  if (!art) {
+    // 思维导图/图片/纯文本视图下 article 未挂载（v-else 链），切回后 v-html
+    // 重新挂出的是原始 HTML（done 标记已丢），必须补跑 postRender
+    pendingPost = true
+    if (savedFor !== (store.current?.path ?? '')) renderScrollTop = 0
+    return
+  }
   if (!showRender.value) {
     pendingPost = true
     // 换文件了：之前记住的正文滚动位置作废
@@ -698,9 +704,15 @@ watch(mode, async (to, from) => {
   }
   await nextTick()
   refreshEditor()
-  if (pendingPost) {
+  // pendingPost：正文不可见期间有渲染等待补跑；此外导图等视图下 article 已被
+  // v-else 卸载，切回后重新挂出的是原始 HTML（done 标记丢失），也要补渲染
+  const art = articleEl.value
+  const needPost =
+    pendingPost ||
+    (art?.querySelector('[data-mermaid]:not([data-done="1"]),[data-svg]:not([data-done="1"])') != null)
+  if (needPost) {
     pendingPost = false
-    if (articleEl.value) await postRender(articleEl.value)
+    if (art) await postRender(art)
   }
   if (sc) {
     if (from === 'source') sc.scrollTop = renderScrollTop
@@ -1200,6 +1212,7 @@ function onKey(e: KeyboardEvent) {
             :name="store.current?.name ?? ''"
             :dark="store.settings?.theme === 'dark'"
             :max-len="store.settings?.mmMaxLen ?? 20"
+            :theme="store.settings?.mindmapTheme ?? 'rainbow'"
           />
           <!-- 图片文件预览 -->
           <div v-else-if="store.currentKind === 'image'" class="img-view" data-testid="img-view">

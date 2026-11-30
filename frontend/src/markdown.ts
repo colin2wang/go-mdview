@@ -26,7 +26,7 @@ const parts = splitConfig(sanitizeConfig as Record<string, any>)
  * Markdown rendering pipeline (styles aligned with the mdview demo):
  * preprocessing (footnote/mark/wikilink, fence-aware) → marked custom renderers
  * (heading anchors / code highlighting + language label + copy / local image
- * replay / link classification) → GFM Alert post-processing.
+ * replay / link classification) → GFM Alert blockquote rendering.
  */
 
 export interface RenderResult {
@@ -292,7 +292,7 @@ export function preprocess(src: string): PreprocessResult {
   return { md: out.join('\n'), footnotes, usedFns: used, lineMap }
 }
 
-// ---------- Alert post-processing ----------
+// ---------- GFM Alert titles ----------
 
 const ALERT_TITLES: Record<string, string> = {
   note: 'Note',
@@ -300,16 +300,6 @@ const ALERT_TITLES: Record<string, string> = {
   important: 'Important',
   warning: 'Warning',
   caution: 'Caution'
-}
-
-export function postprocessAlerts(html: string): string {
-  return html.replace(
-    /<blockquote>\s*<p>\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*<\/p>/gi,
-    (_m, t: string) => {
-      const k = t.toLowerCase()
-      return `<blockquote class="alert alert-${k}"><p class="alert-title">${ALERT_TITLES[k] ?? t}</p>`
-    }
-  )
 }
 
 // ---------- Footnote section ----------
@@ -601,6 +591,21 @@ export async function renderMarkdown(
       return sl.withSl(`<p>${this.parser.parseInline(token.tokens)}</p>\n`, token.raw)
     },
     blockquote(token: any) {
+      // GitHub-style alert ([!NOTE] etc.): the marker is the first child
+      // paragraph and is rewritten to the alert markup before sanitization,
+      // keeping the "no string splicing after sanitize" single-outlet rule.
+      const first = token.tokens?.[0]
+      const marker =
+        first?.type === 'paragraph' ? /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*$/i.exec((first.text ?? '').trim()) : null
+      if (marker) {
+        const k = marker[1].toLowerCase()
+        const title = ALERT_TITLES[k] ?? marker[1]
+        const body = this.parser.parse(token.tokens.slice(1))
+        return sl.withSl(
+          `<blockquote class="alert alert-${k}"><p class="alert-title">${title}</p>${body}</blockquote>\n`,
+          token.raw
+        )
+      }
       return sl.withSl(`<blockquote>\n${this.parser.parse(token.tokens)}</blockquote>\n`, token.raw)
     },
     table(token: any) {
@@ -668,7 +673,6 @@ export async function renderMarkdown(
   const tokens = marked.lexer(md)
   let html = String(marked.parser(tokens))
   html = sanitizeHtml(html, blockRemote, remoteAllow)
-  html = postprocessAlerts(html)
   html += await buildFootnotesHtml(footnotes, blockRemote, remoteAllow)
 
   // TOC and sync-scroll anchors share one source: a single lexer walk produces

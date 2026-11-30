@@ -2,8 +2,8 @@
  * Unified entry point for render libraries: all npm dependencies imported as
  * ESM and bundled by Vite into dist/assets. Large libraries use dynamic
  * imports for on-demand loading; failures are not cached so the next access
- * retries. The highlight.js dual theme reads CSS via ?raw and switches by
- * creating style nodes.
+ * retries. The highlight.js themes are installed as one style node and
+ * switched by the data-theme attribute.
  */
 import githubLightCss from 'highlight.js/styles/github.css?raw'
 import githubDarkCss from 'highlight.js/styles/github-dark.css?raw'
@@ -94,21 +94,27 @@ export function ensurePele(): Promise<any> {
 }
 
 // ---------- highlight.js dual theme ----------
-/** Installs both theme CSS files as style nodes in head and switches their content by theme. */
-export function setHljsTheme(theme: string): void {
-  let light = document.getElementById('mdv-hljs-light') as HTMLStyleElement | null
-  let dark = document.getElementById('mdv-hljs-dark') as HTMLStyleElement | null
-  if (!light) {
-    light = document.createElement('style')
-    light.id = 'mdv-hljs-light'
-    document.head.appendChild(light)
-  }
-  if (!dark) {
-    dark = document.createElement('style')
-    dark.id = 'mdv-hljs-dark'
-    document.head.appendChild(dark)
-  }
-  const isDark = theme === 'dark'
-  light.textContent = isDark ? '' : githubLightCss
-  dark.textContent = isDark ? githubDarkCss : ''
+// Both theme files are bundled once and installed as a single style node; the
+// dark rules are scoped under [data-theme='dark'] so switching themes is pure
+// CSS (the attribute on <html>) with no re-injection on theme change.
+/** Prefixes every selector of a flat hljs theme file with the dark scope. */
+function scopeDark(css: string): string {
+  return css
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/([^{}]+)\{([^{}]*)\}/g, (_m, sel: string, body: string) => {
+      const scoped = sel
+        .split(',')
+        .map((s) => `[data-theme='dark'] ${s.trim()}`)
+        .join(', ')
+      return `${scoped}{${body}}`
+    })
+}
+
+/** Installs the merged hljs theme once; theme switching is driven by the data-theme attribute. */
+export function setHljsTheme(_theme?: string): void {
+  if (document.getElementById('mdv-hljs')) return
+  const style = document.createElement('style')
+  style.id = 'mdv-hljs'
+  style.textContent = githubLightCss + '\n' + scopeDark(githubDarkCss)
+  document.head.appendChild(style)
 }

@@ -5,6 +5,7 @@ import mockSampleUrl from '../assets/mock-sample.svg'
 import indexHtml from '../../index.html?raw'
 import sanitizeConfig from '../sanitize-config.json'
 import styleMdCss from '../style-md.css?raw'
+import styleCss from '../style.css?raw'
 import { CODE_MAX_CSS_VARS, defaultSettings } from '../types'
 import { parseSettings } from '../api'
 import { preprocess, resolveImgHref } from '../markdown'
@@ -124,6 +125,12 @@ describe('svg-export', () => {
     expect(PELE_CSS_VARS).toContain('--pele-series-8')
     expect(PELE_CSS_VARS).toContain('--pele-surface')
     expect(PELE_CSS_VARS).toContain('--pele-font')
+  })
+
+  it('PELE_CSS_VARS 清单与 style.css 的声明一致（缺声明导出即丢色）', () => {
+    for (const v of PELE_CSS_VARS) {
+      expect(styleCss.includes(`${v}:`), v).toBe(true)
+    }
   })
 
   it('序列化时把实时 SVG 上生效的 Pele 变量内联到副本', () => {
