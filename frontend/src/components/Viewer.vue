@@ -1213,6 +1213,7 @@ function onKey(e: KeyboardEvent) {
             :dark="store.settings?.theme === 'dark'"
             :max-len="store.settings?.mmMaxLen ?? 20"
             :theme="store.settings?.mindmapTheme ?? 'rainbow'"
+            :engine="store.settings?.mindmapEngine ?? 'pele'"
           />
           <!-- 图片文件预览 -->
           <div v-else-if="store.currentKind === 'image'" class="img-view" data-testid="img-view">

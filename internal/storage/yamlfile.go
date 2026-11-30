@@ -81,6 +81,7 @@ func writeYamlSettings(st settings.Settings) error {
 	yamlWriteLine(&b, "Mind map: max characters per line for node/notes (8-60)", "mmMaxLen", strconv.Itoa(st.MmMaxLen))
 	yamlWriteLine(&b, "Max visible lines for code blocks in rendered view (0 = unlimited, default 20)", "codeMaxLines", strconv.Itoa(st.CodeMaxLines))
 	yamlWriteLine(&b, "Mermaid renderer: mermaid | pele", "mermaidEngine", yamlQuote(st.MermaidEngine))
+	yamlWriteLine(&b, "Mind map view engine: pele | markmap", "mindmapEngine", yamlQuote(st.MindmapEngine))
 	yamlWriteLine(&b, "Mind map layout: balanced | right | tree-down | outline", "mindmapLayout", yamlQuote(st.MindmapLayout))
 	yamlWriteLine(&b, "Mind map edge lines: curve | elbow | straight | sharp", "mindmapLine", yamlQuote(st.MindmapLine))
 	yamlWriteLine(&b, "Mind map colors: rainbow | mono | pastel | gray", "mindmapTheme", yamlQuote(st.MindmapTheme))
@@ -179,6 +180,8 @@ func loadYamlSettings(st *settings.Settings) {
 			}
 		case "mermaidEngine":
 			st.MermaidEngine = yamlUnquote(value)
+		case "mindmapEngine":
+			st.MindmapEngine = yamlUnquote(value)
 		case "mindmapLayout":
 			st.MindmapLayout = yamlUnquote(value)
 		case "mindmapLine":

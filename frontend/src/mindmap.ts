@@ -22,6 +22,10 @@ export interface MindMapController {
   load(markdown: string): void
   setDark(dark: boolean): void
   setMaxLen(n: number): void
+  /** Applies Settings.mindmapTheme; engines that style via CSS variables may not implement it. */
+  setTheme?(theme: string): void
+  /** Applies Settings.mindmapLayout; only the markmap engine has switchable layouts. */
+  setLayout?(name: string): void
   /** Standalone SVG string with effective colours inlined (already sanitized). */
   exportSvg(): string
   /** Live SVG element in the DOM, for rasterization that must match the view. */
@@ -33,6 +37,10 @@ export interface MindMapController {
 export interface MindMapOptions {
   dark?: boolean
   maxLen?: number
+  /** Settings.mindmapTheme: rainbow | mono | pastel | gray. */
+  theme?: string
+  /** Settings.mindmapLayout (legacy values); only the markmap engine consumes it. */
+  layout?: string
 }
 
 const PAD = 48
@@ -52,6 +60,8 @@ export function createMindMap(
   let naturalH = 0
   let renderSeq = 0
   let destroyed = false
+  /** Whether the user zoomed/panned; set to keep the view across re-renders. */
+  let userMoved = false
 
   container.classList.add('mm-container')
   const viewport = document.createElement('div')
@@ -119,7 +129,8 @@ export function createMindMap(
       naturalW = Number(res.width) || 0
       naturalH = Number(res.height) || 0
       stage.innerHTML = svg
-      requestAnimationFrame(fit)
+      // Keep the user's zoom/pan across fold/notes re-renders; only auto-fit while untouched.
+      if (!userMoved) requestAnimationFrame(fit)
     } catch (e) {
       if (destroyed || seq !== renderSeq) return
       showError(e instanceof Error ? e.message : String(e))
@@ -128,6 +139,7 @@ export function createMindMap(
 
   const onWheel = (e: WheelEvent) => {
     e.preventDefault()
+    userMoved = true
     const rect = viewport.getBoundingClientRect()
     const px = e.clientX - rect.left,
       py = e.clientY - rect.top
@@ -142,6 +154,7 @@ export function createMindMap(
   const drag = { on: false, sx: 0, sy: 0 }
   const onDown = (e: PointerEvent) => {
     drag.on = true
+    userMoved = true
     drag.sx = e.clientX
     drag.sy = e.clientY
   }
@@ -190,6 +203,7 @@ export function createMindMap(
     },
     expandAll: () => {
       maxDepth = Infinity
+      userMoved = false // back to the full tree: re-fit so everything is visible
       void render()
     },
     load: (md: string) => {

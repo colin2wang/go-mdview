@@ -16,6 +16,12 @@ const (
 	MermaidEnginePele    = "pele"    // lightweight synchronous renderer
 )
 
+// Mind map view engines.
+const (
+	MindmapEnginePele    = "pele"    // Pele-rendered static mind map
+	MindmapEngineMarkmap = "markmap" // interactive @markmap/view
+)
+
 // Window size constants shared by window creation and validation.
 const (
 	DefaultWindowWidth  = 1200
@@ -83,6 +89,7 @@ type Settings struct {
 	MmMaxLen        int    `json:"mmMaxLen"`        // mind map wrap length
 	CodeMaxLines    int    `json:"codeMaxLines"`    // code block max visible lines, 0 = unlimited
 	MermaidEngine   string `json:"mermaidEngine"`   // mermaid | pele
+	MindmapEngine   string `json:"mindmapEngine"`   // pele | markmap
 	MindmapLayout   string `json:"mindmapLayout"`   // balanced | right | tree-down
 	MindmapLine     string `json:"mindmapLine"`     // curve | elbow | straight | sharp
 	MindmapTheme    string `json:"mindmapTheme"`    // rainbow | mono | pastel | gray
@@ -111,6 +118,7 @@ var DefaultSettings = Settings{
 	MmMaxLen:        DefaultMmMaxLen,
 	CodeMaxLines:    DefaultCodeMaxLines,
 	MermaidEngine:   MermaidEnginePele,
+	MindmapEngine:   MindmapEnginePele,
 	MindmapLayout:   MmLayoutBalanced,
 	MindmapLine:     MmLineCurve,
 	MindmapTheme:    MmThemeRainbow,
@@ -132,6 +140,14 @@ func ValidMermaidEngine(v string) string {
 		return MermaidEngineMermaid
 	}
 	return MermaidEnginePele
+}
+
+// ValidMindmapEngine normalizes the mind map view engine, falling back to Pele.
+func ValidMindmapEngine(v string) string {
+	if v == MindmapEngineMarkmap {
+		return MindmapEngineMarkmap
+	}
+	return MindmapEnginePele
 }
 
 // ValidMmLayout normalizes the mind map layout engine, falling back to balanced.
@@ -213,6 +229,7 @@ func Normalize(st *Settings) {
 	st.ViewMode = ValidViewMode(st.ViewMode)
 	st.Language = ValidLanguage(st.Language)
 	st.MermaidEngine = ValidMermaidEngine(st.MermaidEngine)
+	st.MindmapEngine = ValidMindmapEngine(st.MindmapEngine)
 	st.MindmapLayout = ValidMmLayout(st.MindmapLayout)
 	st.MindmapLine = ValidMmLine(st.MindmapLine)
 	st.MindmapTheme = ValidMmTheme(st.MindmapTheme)
@@ -231,6 +248,7 @@ func Clamp(st *Settings) {
 	st.ViewMode = ValidViewMode(st.ViewMode)
 	st.Language = ValidLanguage(st.Language)
 	st.MermaidEngine = ValidMermaidEngine(st.MermaidEngine)
+	st.MindmapEngine = ValidMindmapEngine(st.MindmapEngine)
 	st.MindmapLayout = ValidMmLayout(st.MindmapLayout)
 	st.MindmapLine = ValidMmLine(st.MindmapLine)
 	st.MindmapTheme = ValidMmTheme(st.MindmapTheme)

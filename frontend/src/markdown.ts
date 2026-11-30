@@ -427,6 +427,12 @@ export function sanitizeMermaidSvg(code: string): string {
   }
 }
 
+/** Markmap output re-sanitization: same controlled outlet as Mermaid cards — keeps foreignObject
+ * (markmap's node text carrier) and inner HTML tags, strips <style> containing url(). */
+export function sanitizeMarkmapSvg(code: string): string {
+  return sanitizeMermaidSvg(code)
+}
+
 /** Pele output re-sanitization: Pele has already filtered inline styles by whitelist, so they are allowed to keep classDef colors. */
 export function sanitizePeleSvg(code: string): string {
   const state = createState(true, '', () => '', '')

@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { store, patchSettings, setViewMode, togglePin, toast, confirmDiscard } from '../store'
 import { getApi } from '../api'
 import { t, LANGS } from '../i18n'
-import type { AssocState, MermaidEngine, ViewMode } from '../types'
+import type { AssocState, MermaidEngine, MindmapEngine, ViewMode } from '../types'
 import { defaultAssocState } from '../types'
 
 const open = computed(() => store.settingsOpen)
@@ -135,6 +135,10 @@ function setViewModeEvt(v: ViewMode) {
 // 切引擎：patchSettings 持久化后，Viewer 的 watch 会以 force 重绘已有图形
 function setMmEngine(v: MermaidEngine) {
   patchSettings({ mermaidEngine: v })
+}
+// 切导图视图引擎：MindMap.vue 的 watch 会按新引擎重建控制器
+function setMindmapEngine(v: MindmapEngine) {
+  patchSettings({ mindmapEngine: v })
 }
 // 切语言：走 patchSettings 持久化，applySettings 里的 setLang 让全界面即时生效
 function setLangEvt(v: string) {
@@ -402,6 +406,34 @@ const assocTip = computed(() => {
               </span>
             </div>
             <p class="set-hint">{{ t('set.mmEngineHint') }}</p>
+            <div class="set-row">
+              <span class="set-label">{{ t('set.mindmapEngine') }}</span>
+              <span class="set-seg" role="radiogroup">
+                <button
+                  type="button"
+                  class="seg-btn"
+                  :class="{ on: (st?.mindmapEngine ?? 'pele') === 'pele' }"
+                  role="radio"
+                  :aria-checked="(st?.mindmapEngine ?? 'pele') === 'pele'"
+                  data-testid="mindmap-engine-pele"
+                  @click="setMindmapEngine('pele')"
+                >
+                  Pele
+                </button>
+                <button
+                  type="button"
+                  class="seg-btn"
+                  :class="{ on: (st?.mindmapEngine ?? 'pele') === 'markmap' }"
+                  role="radio"
+                  :aria-checked="(st?.mindmapEngine ?? 'pele') === 'markmap'"
+                  data-testid="mindmap-engine-markmap"
+                  @click="setMindmapEngine('markmap')"
+                >
+                  Markmap
+                </button>
+              </span>
+            </div>
+            <p class="set-hint">{{ t('set.mindmapEngineHint') }}</p>
             <div class="set-row">
               <span class="set-label">
                 {{ t('set.mmMaxLen') }}

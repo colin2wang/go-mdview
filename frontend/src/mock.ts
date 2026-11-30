@@ -31,6 +31,7 @@ const state = {
     mmMaxLen: 20,
     codeMaxLines: 20,
     mermaidEngine: 'pele',
+    mindmapEngine: 'pele',
     mindmapLayout: 'balanced',
     mindmapLine: 'curve',
     mindmapTheme: 'rainbow',

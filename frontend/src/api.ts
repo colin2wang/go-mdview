@@ -1,4 +1,4 @@
-import type { MNode, FileContent, Entry, Settings, AssocState, ViewMode, MermaidEngine } from './types'
+import type { MNode, FileContent, Entry, Settings, AssocState, ViewMode, MermaidEngine, MindmapEngine } from './types'
 import { defaultSettings } from './types'
 import * as App from '../bindings/mdview/internal/app/app.js'
 
@@ -71,6 +71,7 @@ export interface Api extends FileApi, HistoryApi, SettingsApi, WindowApi, Export
 
 const VIEW_MODES: readonly ViewMode[] = ['render', 'source', 'split', 'mindmap']
 const ENGINES: readonly MermaidEngine[] = ['mermaid', 'pele']
+const MM_ENGINES: readonly MindmapEngine[] = ['pele', 'markmap']
 const MM_LAYOUTS: readonly Settings['mindmapLayout'][] = ['balanced', 'right', 'tree-down', 'outline']
 const MM_LINES: readonly Settings['mindmapLine'][] = ['curve', 'elbow', 'straight', 'sharp']
 const MM_THEMES: readonly Settings['mindmapTheme'][] = ['rainbow', 'mono', 'pastel', 'gray']
@@ -112,6 +113,7 @@ export function parseSettings(raw: unknown): Settings {
     mmMaxLen: num('mmMaxLen', d.mmMaxLen),
     codeMaxLines: num('codeMaxLines', d.codeMaxLines),
     mermaidEngine: oneOf('mermaidEngine', ENGINES, d.mermaidEngine),
+    mindmapEngine: oneOf('mindmapEngine', MM_ENGINES, d.mindmapEngine),
     mindmapLayout: oneOf('mindmapLayout', MM_LAYOUTS, d.mindmapLayout),
     mindmapLine: oneOf('mindmapLine', MM_LINES, d.mindmapLine),
     mindmapTheme: oneOf('mindmapTheme', MM_THEMES, d.mindmapTheme),
