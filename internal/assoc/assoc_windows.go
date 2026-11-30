@@ -159,14 +159,28 @@ func AssociateMd() error {
 	}
 
 	notifyShell()
-	// UserChoice is protected by Windows and cannot be rewritten reliably;
-	// the registry is ready but the user must pick mdview once in "Open with".
+	// UserChoice takes priority over Software\Classes. Writing it is blocked
+	// by the system hash, but deleting it is the normal "clear default" path;
+	// after deletion Windows falls back to the Software\Classes default we
+	// just set. If the key survives, the user must pick mdview manually.
+	for _, ext := range AssocExts {
+		if v := userChoiceProgID(ext); v != "" && !strings.EqualFold(v, assocProgID) {
+			clearUserChoice(ext)
+		}
+	}
 	for _, ext := range AssocExts {
 		if v := userChoiceProgID(ext); v != "" && !strings.EqualFold(v, assocProgID) {
 			return errors.New("已在注册表登记 mdview，但 Windows 记住了其他程序，请在文件「打开方式」中选择 mdview")
 		}
 	}
 	return nil
+}
+
+// clearUserChoice removes the UserChoice key for an extension so Windows
+// falls back to the Software\Classes default.
+func clearUserChoice(ext string) {
+	_ = registry.DeleteKey(registry.CURRENT_USER,
+		`Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\`+ext+`\UserChoice`)
 }
 
 // UnassociateMd removes the association and restores the backed-up handler,
@@ -195,9 +209,8 @@ func UnassociateMd() error {
 	// Clear a UserChoice still pointing at mdview; when Windows protects the
 	// key the user is asked to change it manually.
 	for _, ext := range AssocExts {
-		p := `Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\` + ext + `\UserChoice`
 		if strings.EqualFold(userChoiceProgID(ext), assocProgID) {
-			_ = registry.DeleteKey(registry.CURRENT_USER, p)
+			clearUserChoice(ext)
 		}
 	}
 	notifyShell()

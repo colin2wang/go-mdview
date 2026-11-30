@@ -5,9 +5,11 @@ import mockSampleUrl from '../assets/mock-sample.svg'
 import indexHtml from '../../index.html?raw'
 import sanitizeConfig from '../sanitize-config.json'
 import styleMdCss from '../style-md.css?raw'
-import { CODE_MAX_CSS_VARS } from '../types'
+import { CODE_MAX_CSS_VARS, defaultSettings } from '../types'
+import { parseSettings } from '../api'
 import { preprocess, resolveImgHref } from '../markdown'
-import { parseMarkdown } from '../mindmap'
+import { parseMarkdown, toMermaidMindmap } from '../mindmap-model'
+import { inlinePeleVars, svgToString, PELE_CSS_VARS } from '../svg-export'
 import { countPreviewText, countStats } from '../stats'
 import {
   BENIGN_CASES,
@@ -65,12 +67,86 @@ describe('preprocess', () => {
   })
 })
 
+describe('parseSettings', () => {
+  it('枚举字段非法时回退默认值，其余字段按类型收窄', () => {
+    const parsed = parseSettings({
+      ...defaultSettings,
+      viewMode: 'bogus',
+      fontSize: 'big',
+      theme: 'dark',
+      pinned: true
+    })
+    expect(parsed.viewMode).toBe('render')
+    expect(parsed.fontSize).toBe(defaultSettings.fontSize)
+    expect(parsed.theme).toBe('dark')
+    expect(parsed.pinned).toBe(true)
+  })
+
+  it('非对象输入返回完整默认设置', () => {
+    expect(parseSettings(null)).toEqual(defaultSettings)
+    expect(parseSettings(42)).toEqual(defaultSettings)
+  })
+})
+
 describe('mindmap', () => {
   it('围栏代码块里的 # 注释不生成节点', () => {
     const root = parseMarkdown('# 根\n\n```sh\n# 假节点\n```\n\n## 真节点\n')
     const labels = JSON.stringify(root, (key, value) => (key === 'parent' ? undefined : value))
     expect(labels).not.toContain('假节点')
     expect(labels).toContain('真节点')
+  })
+
+  it('标题树序列化为带引号与备注的 Mermaid mindmap 文本', () => {
+    const root = parseMarkdown('# Root\n\n> a note\n\n## Child [x] (y)\n')
+    const text = toMermaidMindmap(root)
+    expect(text.startsWith('mindmap\n')).toBe(true)
+    expect(text).toContain('["Root')
+    expect(text).toContain('· a note')
+    expect(text).toContain('Child [x] (y)')
+    expect(text).toContain('\\n') // notes become Pele tspan line breaks
+
+    const wrapped = toMermaidMindmap(root, { maxLen: 8 })
+    expect(wrapped).toContain('\\n')
+  })
+
+  it('折叠层级只输出指定深度内的节点', () => {
+    const root = parseMarkdown('# R\n## A\n### A1\n## B\n')
+    const text = toMermaidMindmap(root, { maxDepth: 1 })
+    expect(text).toContain('A')
+    expect(text).toContain('B')
+    expect(text).not.toContain('A1')
+  })
+})
+
+describe('svg-export', () => {
+  it('Pele 变量清单覆盖 series 与字体，避免导出回退到默认配色', () => {
+    expect(PELE_CSS_VARS).toContain('--pele-series-1')
+    expect(PELE_CSS_VARS).toContain('--pele-series-8')
+    expect(PELE_CSS_VARS).toContain('--pele-surface')
+    expect(PELE_CSS_VARS).toContain('--pele-font')
+  })
+
+  it('序列化时把实时 SVG 上生效的 Pele 变量内联到副本', () => {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+    svg.style.setProperty('--pele-series-1', '#abc123')
+    svg.style.setProperty('--pele-surface', '#123456')
+    document.body.appendChild(svg)
+    try {
+      const out = svgToString(svg)
+      expect(out).toContain('--pele-series-1:#abc123')
+      expect(out).toContain('--pele-surface:#123456')
+    } finally {
+      svg.remove()
+    }
+  })
+
+  it('inlinePeleVars 只写入有值的变量，不污染空声明', () => {
+    const source = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+    source.style.setProperty('--pele-accent', '#ff0000')
+    const clone = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+    inlinePeleVars(source, clone)
+    expect(clone.getAttribute('style')).toContain('--pele-accent:#ff0000')
+    expect(clone.getAttribute('style')).not.toContain('--pele-series-1:')
   })
 })
 

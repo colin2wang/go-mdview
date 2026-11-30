@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vue-tsc --noEmit && pnpm run lint && vite build && pnpm run sanitize-check",
+    "build": "vue-tsc --noEmit && pnpm run lint && pnpm run sanitize-check && vite build",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "preview": "vite preview",

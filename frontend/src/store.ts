@@ -733,19 +733,28 @@ export async function exportHtml() {
     toast(t('toast.noFile'), 'error')
     return
   }
-  const api = await getApi()
-  const art = document.querySelector('.md-article')
-  const inner = art ? art.innerHTML : store.html
-  // The export is a standalone HTML detached from the app: remote blocking is forced on and content is re-sanitized;
-  // the backend then embeds /mdimg/{hex}/{name} as base64 (see mdv.ExportHtml).
-  const safe = sanitizeHtml(inner, true, '')
-  const base = fileBase(store.current.path).replace(/\.md$/i, '')
-  const out = await api.SaveHtmlDialog(
-    base + (hasUnsaved() ? ` (${t('export.draft')})` : ''),
-    safe,
-    base + '.html'
-  )
-  if (out) toast(t('toast.exported', { name: fileBase(out) }))
+  try {
+    const api = await getApi()
+    const art = document.querySelector('.md-article')
+    // Mind map is an exclusive view with no article; exporting its stale
+    // markdown HTML would be misleading, so report it instead.
+    if (!art) {
+      toast(t('toast.opFailed', { e: t('export.noArticle') }), 'error')
+      return
+    }
+    // The export is a standalone HTML detached from the app: remote blocking is forced on and content is re-sanitized;
+    // the backend then embeds /mdimg/{hex}/{name} as base64 (see mdv.ExportHtml).
+    const safe = sanitizeHtml(art.innerHTML, true, '')
+    const base = fileBase(store.current.path).replace(/\.md$/i, '')
+    const out = await api.SaveHtmlDialog(
+      base + (hasUnsaved() ? ` (${t('export.draft')})` : ''),
+      safe,
+      base + '.html'
+    )
+    if (out) toast(t('toast.exported', { name: fileBase(out) }))
+  } catch (e) {
+    toast(t('toast.opFailed', { e: String(e) }), 'error')
+  }
 }
 
 export function copyPath(path: string) {

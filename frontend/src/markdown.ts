@@ -47,6 +47,16 @@ export interface SrcAnchor {
 const escapeHtml = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
+/** Checks for math only in text tokens; `$` inside fenced/inline code must not load KaTeX. */
+function mathInTokens(tokens: any[]): boolean {
+  for (const t of tokens) {
+    if (t.type === 'code' || t.type === 'codespan') continue
+    if (typeof t.text === 'string' && maybeMath(t.text)) return true
+    if (Array.isArray(t.tokens) && mathInTokens(t.tokens)) return true
+  }
+  return false
+}
+
 /** Placeholder image shown when a remote resource is blocked (data URI, generated locally, no outgoing request).
  *  Cached per language: the key changes on language switch so the copy follows
  *  immediately, and repeated encode per render is avoided. */
@@ -195,7 +205,9 @@ export function preprocess(src: string): PreprocessResult {
     if (m0.startsWith('!')) {
       const ext = (target.split('.').pop() ?? '').toLowerCase()
       if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp', 'avif'].includes(ext)) {
-        return `![${escapeHtml(display)}](${encodeURI(target)})`
+        // <...> wrapping keeps `)` / spaces in paths from breaking Markdown image syntax.
+        const url = encodeURI(target).replace(/[<>]/g, (c) => '%' + c.charCodeAt(0).toString(16))
+        return `![${escapeHtml(display)}](<${url}>)`
       }
       // Non-image embeds (md transcriptions) degrade to wiki links, dropping the extra !
     }
@@ -692,7 +704,7 @@ export async function renderMarkdown(
     /* TOC extraction failure does not block rendering */
   }
 
-  return { html, toc, anchors, hasMath: maybeMath(md), hasMermaid: html.includes('data-mermaid') }
+  return { html, toc, anchors, hasMath: mathInTokens(tokens), hasMermaid: html.includes('data-mermaid') }
 }
 
 /** Renders math formulas (KaTeX auto-render; the ESM entry exports renderMathInElement directly). */

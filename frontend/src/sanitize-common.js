@@ -27,16 +27,38 @@ export function isRemoteSrc(href) {
   return /^(https?:)?\/\//i.test(String(href ?? '').trim())
 }
 
+/** 单条通配符匹配：* 任意串、? 单字符，其余字符字面比较（线性时间，无正则回溯）。 */
+function wildcardMatch(text, pattern) {
+  const t = text.toLowerCase()
+  const p = pattern.toLowerCase()
+  let ti = 0, pi = 0, star = -1, retry = 0
+  while (ti < t.length) {
+    if (pi < p.length && (p[pi] === '?' || p[pi] === t[ti])) {
+      ti++
+      pi++
+    } else if (pi < p.length && p[pi] === '*') {
+      star = pi++
+      retry = ti
+    } else if (star >= 0) {
+      pi = star + 1
+      ti = ++retry
+    } else {
+      return false
+    }
+  }
+  while (pi < p.length && p[pi] === '*') pi++
+  return pi === p.length
+}
+
 /** 远程资源白名单：URL 通配符模式（* 任意串、? 单字符），多值每行一个，不区分大小写。 */
 export function remoteAllowed(href, allow) {
   const patterns = (allow ?? '').split(/\r?\n/).map((s) => s.trim()).filter(Boolean)
-  if (!patterns.length) return false
+  // 限制数量/长度与星号密度，杜绝超长 URL + 多 * 造成的 CPU 放大。
+  if (!patterns.length || patterns.length > 64) return false
+  const target = String(href ?? '')
   return patterns.some((p) => {
-    const re = new RegExp(
-      '^' + p.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$',
-      'i'
-    )
-    return re.test(href)
+    if (p.length > 2048 || (p.match(/\*/g) ?? []).length > 16) return false
+    return wildcardMatch(target, p)
   })
 }
 

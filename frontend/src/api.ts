@@ -1,4 +1,5 @@
-import type { MNode, FileContent, Entry, Settings, AssocState } from './types'
+import type { MNode, FileContent, Entry, Settings, AssocState, ViewMode, MermaidEngine } from './types'
+import { defaultSettings } from './types'
 import * as App from '../bindings/mdview/internal/app/app.js'
 
 /**
@@ -68,6 +69,60 @@ export interface AssocApi {
 
 export interface Api extends FileApi, HistoryApi, SettingsApi, WindowApi, ExportApi, AssocApi {}
 
+const VIEW_MODES: readonly ViewMode[] = ['render', 'source', 'split', 'mindmap']
+const ENGINES: readonly MermaidEngine[] = ['mermaid', 'pele']
+const MM_LAYOUTS: readonly Settings['mindmapLayout'][] = ['balanced', 'right', 'tree-down', 'outline']
+const MM_LINES: readonly Settings['mindmapLine'][] = ['curve', 'elbow', 'straight', 'sharp']
+const MM_THEMES: readonly Settings['mindmapTheme'][] = ['rainbow', 'mono', 'pastel', 'gray']
+
+/**
+ * Runtime narrowing for the Wails binding payload. Generated bindings expose
+ * enum/union fields as plain `string`; asserting them to Settings silently
+ * bypasses type checking. Validate every field and fall back to defaults so a
+ * stale/invalid payload cannot leak bad values into the app.
+ */
+export function parseSettings(raw: unknown): Settings {
+  if (!raw || typeof raw !== 'object') return { ...defaultSettings }
+  const r = raw as Record<string, unknown>
+  const d = defaultSettings
+  const str = (k: keyof Settings, fallback: string) =>
+    typeof r[k] === 'string' ? (r[k] as string) : fallback
+  const num = (k: keyof Settings, fallback: number) =>
+    typeof r[k] === 'number' && Number.isFinite(r[k]) ? (r[k] as number) : fallback
+  const bool = (k: keyof Settings, fallback: boolean) =>
+    typeof r[k] === 'boolean' ? (r[k] as boolean) : fallback
+  const oneOf = <T extends string>(k: keyof Settings, values: readonly T[], fallback: T): T =>
+    values.includes(r[k] as T) ? (r[k] as T) : fallback
+  return {
+    theme: str('theme', d.theme),
+    fontSize: num('fontSize', d.fontSize),
+    codeWrap: bool('codeWrap', d.codeWrap),
+    lineNo: bool('lineNo', d.lineNo),
+    codeBlockLineNo: bool('codeBlockLineNo', d.codeBlockLineNo),
+    sidebarWidth: num('sidebarWidth', d.sidebarWidth),
+    lastFolder: str('lastFolder', d.lastFolder),
+    lastFile: str('lastFile', d.lastFile),
+    pinned: bool('pinned', d.pinned),
+    viewMode: oneOf('viewMode', VIEW_MODES, d.viewMode),
+    language: str('language', d.language),
+    autoReload: bool('autoReload', d.autoReload),
+    blockRemote: bool('blockRemote', d.blockRemote),
+    remoteAllow: str('remoteAllow', d.remoteAllow),
+    useYaml: bool('useYaml', d.useYaml),
+    mmMaxLen: num('mmMaxLen', d.mmMaxLen),
+    codeMaxLines: num('codeMaxLines', d.codeMaxLines),
+    mermaidEngine: oneOf('mermaidEngine', ENGINES, d.mermaidEngine),
+    mindmapLayout: oneOf('mindmapLayout', MM_LAYOUTS, d.mindmapLayout),
+    mindmapLine: oneOf('mindmapLine', MM_LINES, d.mindmapLine),
+    mindmapTheme: oneOf('mindmapTheme', MM_THEMES, d.mindmapTheme),
+    winW: num('winW', d.winW),
+    winH: num('winH', d.winH),
+    winX: num('winX', d.winX),
+    winY: num('winY', d.winY),
+    winMax: bool('winMax', d.winMax)
+  }
+}
+
 export function isDesktop(): boolean {
   return typeof window !== 'undefined' && (window as any)._wails !== undefined
 }
@@ -75,9 +130,9 @@ export function isDesktop(): boolean {
 function desktopApi(): Api {
   const api: Api = {
     ...App,
-    // Settings round-trips through Go-side normalization with typed overrides.
-    GetSettings: async () => (await App.GetSettings()) as unknown as Settings,
-    SaveSettings: async (s) => (await App.SaveSettings(s)) as unknown as Settings
+    // Settings round-trips through Go-side normalization with a runtime guard.
+    GetSettings: async () => parseSettings(await App.GetSettings()),
+    SaveSettings: async (s) => parseSettings(await App.SaveSettings(s))
   }
   if (import.meta.env.DEV) {
     const binding = App as unknown as Record<string, unknown>

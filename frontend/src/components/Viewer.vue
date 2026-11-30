@@ -23,6 +23,7 @@ import { showMenu, hideMenu } from '../context-menu'
 import CodeEditor from './CodeEditor.vue'
 import { getApi } from '../api'
 import { renderDiagramsIn, renderMathIn } from '../markdown'
+import { rasterizeSvg } from '../svg-export'
 import { countPreviewText, countStats } from '../stats'
 import { srcEditor, scrollSrcToPx } from '../editor-bridge'
 import {
@@ -40,7 +41,6 @@ import {
 import { status } from '../status'
 import { t } from '../i18n'
 import type { MermaidEngine, ViewMode } from '../types'
-import type { MmEdgeStyle, MmLayout, MmTheme } from '../mindmap'
 import AppIcon from './AppIcon.vue'
 import ImageLightbox from './ImageLightbox.vue'
 import MindMap from './MindMap.vue'
@@ -95,14 +95,6 @@ async function copySource() {
   await api.CopyText(shownText.value)
   toast(t('toast.copiedSource'))
 }
-
-// Pele 的配色来自外部 CSS 变量，单独光栅化 SVG 时要先把实际值内联到根节点
-const PELE_CSS_VARS = [
-  '--pele-bg', '--pele-fg', '--pele-muted', '--pele-line', '--pele-surface',
-  '--pele-surface-alt', '--pele-border', '--pele-accent', '--pele-critical',
-  '--pele-font', '--pele-font-mono', '--pele-radius'
-]
-for (let i = 1; i <= 8; i++) PELE_CSS_VARS.push(`--pele-series-${i}`)
 
 const SVG_NS = 'http://www.w3.org/2000/svg'
 
@@ -165,49 +157,7 @@ function svgForRasterize(source: SVGSVGElement, clone: SVGSVGElement): void {
 async function diagramPngDataUrl(card: HTMLElement): Promise<string> {
   const svg = card.querySelector('.md-diagram-src svg') as SVGSVGElement | null
   if (!svg) throw new Error('no diagram svg')
-  const clone = svg.cloneNode(true) as SVGSVGElement
-  svgForRasterize(svg, clone)
-  const rect = svg.getBoundingClientRect()
-  const w = Math.max(1, Math.round(rect.width || parseFloat(svg.getAttribute('width') || '') || 800))
-  const h = Math.max(1, Math.round(rect.height || parseFloat(svg.getAttribute('height') || '') || 600))
-  clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg')
-  clone.setAttribute('width', String(w))
-  clone.setAttribute('height', String(h))
-  // Mermaid 的主题在 SVG 自带 <style> 里；Pele 依赖 CSS 变量，必须内联
-  const cs = getComputedStyle(svg)
-  const css: string[] = []
-  for (const name of PELE_CSS_VARS) {
-    const v = cs.getPropertyValue(name).trim()
-    if (v) css.push(`${name}:${v}`)
-  }
-  const font = cs.fontFamily.trim()
-  if (font) css.push(`font-family:${font}`)
-  if (css.length) clone.setAttribute('style', `${clone.getAttribute('style') ?? ''};${css.join(';')}`)
-
-  const xml = new XMLSerializer().serializeToString(clone)
-  const url = URL.createObjectURL(new Blob([xml], { type: 'image/svg+xml;charset=utf-8' }))
-  try {
-    const img = new Image()
-    await new Promise<void>((resolve, reject) => {
-      img.onload = () => resolve()
-      img.onerror = () => reject(new Error('svg rasterize failed'))
-      img.src = url
-    })
-    const scale = Math.min(3, window.devicePixelRatio || 1)
-    const canvas = document.createElement('canvas')
-    canvas.width = Math.round(w * scale)
-    canvas.height = Math.round(h * scale)
-    const ctx = canvas.getContext('2d')
-    if (!ctx) throw new Error('canvas unavailable')
-    ctx.scale(scale, scale)
-    ctx.fillStyle =
-      getComputedStyle(document.documentElement).getPropertyValue('--md-bg').trim() || '#ffffff'
-    ctx.fillRect(0, 0, w, h)
-    ctx.drawImage(img, 0, 0, w, h)
-    return canvas.toDataURL('image/png')
-  } finally {
-    URL.revokeObjectURL(url)
-  }
+  return rasterizeSvg(svg, { transform: (clone) => svgForRasterize(svg, clone) })
 }
 
 // ---------- 对照分栏 ----------
@@ -1250,9 +1200,6 @@ function onKey(e: KeyboardEvent) {
             :name="store.current?.name ?? ''"
             :dark="store.settings?.theme === 'dark'"
             :max-len="store.settings?.mmMaxLen ?? 20"
-            :layout="(store.settings?.mindmapLayout ?? 'balanced') as MmLayout"
-            :edge="(store.settings?.mindmapLine ?? 'curve') as MmEdgeStyle"
-            :theme="(store.settings?.mindmapTheme ?? 'rainbow') as MmTheme"
           />
           <!-- 图片文件预览 -->
           <div v-else-if="store.currentKind === 'image'" class="img-view" data-testid="img-view">

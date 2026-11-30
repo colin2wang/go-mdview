@@ -32,10 +32,17 @@ const exportMid = "</title>\n" +
 // backreferences, so double- and single-quoted forms are captured separately.
 var mdimgSrcRe = regexp.MustCompile(`(?i)\b(src|href)=(?:"([^"]*)"|'([^']*)')`)
 
+const (
+	maxExportImageBytes = 10 << 20 // 10 MB per image
+	maxExportImageTotal = 50 << 20 // 50 MB across one export
+)
+
 // embedExportImages replaces /mdimg references with data URIs so the exported
 // file shows images without the app. Targets must still be inside a
-// registered directory subtree; unreadable images are left untouched.
+// registered directory subtree; unreadable/oversized images are left untouched
+// so a single huge file cannot blow up memory (base64 adds ~33%).
 func embedExportImages(body string) string {
+	total := int64(0)
 	return mdimgSrcRe.ReplaceAllStringFunc(body, func(m string) string {
 		g := mdimgSrcRe.FindStringSubmatch(m)
 		if len(g) < 4 {
@@ -58,15 +65,20 @@ func embedExportImages(body string) string {
 		if ct == "" || !imgsrv.PathAllowed(p) {
 			return m
 		}
+		info, err := os.Stat(p)
+		if err != nil || info.Size() > maxExportImageBytes || total+info.Size() > maxExportImageTotal {
+			return m
+		}
 		f, err := os.Open(p)
 		if err != nil {
 			return m
 		}
 		defer f.Close()
-		data, err := io.ReadAll(f)
-		if err != nil {
+		data, err := io.ReadAll(io.LimitReader(f, maxExportImageBytes+1))
+		if err != nil || int64(len(data)) > maxExportImageBytes {
 			return m
 		}
+		total += int64(len(data))
 		return fmt.Sprintf("%s=%sdata:%s;base64,%s%s", g[1], quote, ct, base64.StdEncoding.EncodeToString(data), quote)
 	})
 }
